@@ -7,6 +7,7 @@ enum TokenType {
     AUTOMATIC_SEMICOLON,
     TRY_ELSE_CONTINUATION,
     BLOCK_COMMENT,
+    SIGNATURE_BODY_CONTINUATION,
 };
 
 static bool is_identifier_character(int32_t character) {
@@ -26,7 +27,7 @@ static bool next_token_is_else(TSLexer* lexer) {
     return !is_identifier_character(lexer->lookahead);
 }
 
-static bool scan_block_comment(TSLexer* lexer) {
+static void skip_block_comment_body(TSLexer* lexer) {
     unsigned depth = 1;
 
     while (lexer->lookahead != 0) {
@@ -44,21 +45,49 @@ static bool scan_block_comment(TSLexer* lexer) {
             if (lexer->lookahead == '/') {
                 lexer->advance(lexer, false);
                 depth -= 1;
-                if (depth == 0) {
-                    lexer->mark_end(lexer);
-                    lexer->result_symbol = BLOCK_COMMENT;
-                    return true;
-                }
+                if (depth == 0) return;
             }
             continue;
         }
 
         lexer->advance(lexer, false);
     }
+}
 
+static bool scan_block_comment(TSLexer* lexer) {
+    skip_block_comment_body(lexer);
     lexer->mark_end(lexer);
     lexer->result_symbol = BLOCK_COMMENT;
     return true;
+}
+
+// Look through extras without moving the marked end of the newline token.
+// A brace after a signature belongs to the function, even after a comment.
+static bool signature_body_follows(TSLexer* lexer) {
+    while (true) {
+        while (
+            lexer->lookahead == ' ' || lexer->lookahead == '\t' ||
+            lexer->lookahead == '\r' || lexer->lookahead == '\n'
+        ) {
+            lexer->advance(lexer, false);
+        }
+
+        if (lexer->lookahead == '/') {
+            lexer->advance(lexer, false);
+            if (lexer->lookahead == '*') {
+                lexer->advance(lexer, false);
+                skip_block_comment_body(lexer);
+                continue;
+            }
+            if (lexer->lookahead != '/') return false;
+        } else if (lexer->lookahead != '#') {
+            return lexer->lookahead == '{';
+        }
+
+        while (lexer->lookahead != '\n' && !lexer->eof(lexer)) {
+            lexer->advance(lexer, false);
+        }
+    }
 }
 
 void* tree_sitter_silex_external_scanner_create(void) {
@@ -91,9 +120,11 @@ bool tree_sitter_silex_external_scanner_scan(
     const bool* valid_symbols
 ) {
     (void)payload;
+    const bool signature_continuation = valid_symbols[SIGNATURE_BODY_CONTINUATION];
+    const bool automatic_semicolon = valid_symbols[AUTOMATIC_SEMICOLON];
     const bool only_block_comment =
         valid_symbols[BLOCK_COMMENT] &&
-        !valid_symbols[AUTOMATIC_SEMICOLON] &&
+        !automatic_semicolon && !signature_continuation &&
         !valid_symbols[TRY_ELSE_CONTINUATION];
     if (valid_symbols[BLOCK_COMMENT]) {
         while (
@@ -112,7 +143,7 @@ bool tree_sitter_silex_external_scanner_scan(
         if (only_block_comment) return false;
     }
     if (
-        !valid_symbols[AUTOMATIC_SEMICOLON] &&
+        !automatic_semicolon && !signature_continuation &&
         !valid_symbols[TRY_ELSE_CONTINUATION]
     ) return false;
 
@@ -137,17 +168,20 @@ bool tree_sitter_silex_external_scanner_scan(
             lexer->result_symbol = TRY_ELSE_CONTINUATION;
             return true;
         }
-        if (!valid_symbols[AUTOMATIC_SEMICOLON]) return false;
         if (lexer->lookahead == '.') {
             lexer->advance(lexer, false);
             if (lexer->lookahead == '.') return false;
+        } else if (signature_continuation && signature_body_follows(lexer)) {
+            lexer->result_symbol = SIGNATURE_BODY_CONTINUATION;
+            return true;
         }
+        if (!automatic_semicolon) return false;
         lexer->result_symbol = AUTOMATIC_SEMICOLON;
         return true;
     }
 
     if (
-        valid_symbols[AUTOMATIC_SEMICOLON] &&
+        automatic_semicolon &&
         (lexer->lookahead == '}' || lexer->eof(lexer))
     ) {
         lexer->result_symbol = AUTOMATIC_SEMICOLON;

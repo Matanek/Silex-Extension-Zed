@@ -24,6 +24,7 @@ module.exports = grammar({
     $._automatic_semicolon,
     $._try_else_continuation,
     $.block_comment,
+    $._signature_body_continuation,
   ],
   conflicts: ($) => [
     [$.array_type, $.type],
@@ -174,7 +175,7 @@ module.exports = grammar({
         field("name", $.identifier),
         $.parameter_list,
         optional(field("return_type", choice($.void_type, $.borrowed_return_type, $.type))),
-        choice(field("body", $.block), ";", $._automatic_semicolon),
+        choice($._signature_body, ";", $._automatic_semicolon),
       ),
 
     protocol_property_requirement: ($) =>
@@ -329,8 +330,10 @@ module.exports = grammar({
         optional(field("type_parameters", $.type_parameter_list)),
         $.parameter_list,
         optional(field("return_type", choice($.void_type, $.borrowed_return_type, $.type))),
-        choice(field("body", $.block), choice(";", $._automatic_semicolon)),
+        choice($._signature_body, ";", $._automatic_semicolon),
       ),
+
+    _signature_body: ($) => seq(optional($._signature_body_continuation), field("body", $.block)),
 
     operator_function_name: (_) =>
       seq("operator", field("symbol", choice("+", "-", "*", "/"))),

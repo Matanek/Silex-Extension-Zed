@@ -165,3 +165,65 @@ func main() {
                 field: (identifier))
               (expression
                 (string_literal)))))))))
+
+==================
+Function bodies after a line break
+==================
+
+func update(
+    value:float
+)
+{
+    report(value)
+    { report(value) }
+}
+
+func read(value:int) int
+// The comment belongs before the body.
+/* outer /* nested */ comment */
+{
+    return value
+}
+
+---
+
+(source_file
+  (function_definition
+    (identifier)
+    (parameter_list
+      (parameter
+        (identifier)
+        (type
+          (builtin_type))))
+    (block
+      (statement
+        (expression_statement
+          (invocation_expression
+            (identifier)
+            (expression
+              (identifier)))))
+      (statement
+        (anonymous_scope
+          (block
+            (statement
+              (expression_statement
+                (invocation_expression
+                  (identifier)
+                  (expression
+                    (identifier))))))))))
+  (function_definition
+    (identifier)
+    (parameter_list
+      (parameter
+        (identifier)
+        (type
+          (builtin_type))))
+    (type
+      (builtin_type))
+    (line_comment)
+    (block_comment)
+    (block
+      (statement
+        (return_statement
+          (expression
+            (identifier)))))))

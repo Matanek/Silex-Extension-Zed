@@ -1,0 +1,10 @@
+func update(
+    scene:Scene,
+    step:float
+)
+{
+    advance(step)
+    // <- function.call
+    scene.render()
+    //    ^^^^^^ function.method.call
+}

@@ -3,6 +3,11 @@
 Ces notes couvrent les changements de l'extension Zed depuis la version 0.52.0.
 Les versions antérieures restent consultables dans l'historique Git.
 
+## [Unreleased]
+
+- Rétablit la coloration du corps des fonctions et des méthodes de protocole dont
+  l’accolade ouvrante commence sur une ligne distincte de la signature.
+
 ## [0.54.0] - 2026-11-08
 
 - Reconnaissance et coloration des corps de méthodes par défaut dans les protocoles.
